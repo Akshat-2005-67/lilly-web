@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Lily — A Private Chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+  :root{
+    --plum:#3E2242;
+    --plum-deep:#2C1830;
+    --orchid:#8C4F8A;
+    --orchid-soft:#B87DAE;
+    --blush:#F3DCE8;
+    --blush-deep:#E9BFD6;
+    --ivory:#FBF6F1;
+    --ivory-line:#E8DCD3;
+    --sage:#7C8A66;
+    --gold:#BE9A3A;
+    --ink:#2E2430;
+    --ink-soft:#7A6E78;
+    --shadow: 0 10px 30px rgba(44,24,48,0.22);
+    --font-display:'Playfair Display', Georgia, serif;
+    --font-body:'Inter', 'Segoe UI', system-ui, sans-serif;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:var(--font-body);
+    background: radial-gradient(circle at 30% 0%, #4A2A4D 0%, #2C1830 60%);
+    color:var(--ink);
+    display:flex; align-items:center; justify-content:center;
+    min-height:100vh; padding:16px;
+  }
+  .app{
+    width:100%; max-width:460px; height:min(760px, 92vh);
+    background:var(--ivory); border-radius:20px; box-shadow:var(--shadow);
+    overflow:hidden; display:flex; flex-direction:column; position:relative;
+  }
+
+  /* ===== Header ===== */
+  .header{
+    background: linear-gradient(120deg, var(--plum) 0%, var(--plum-deep) 100%);
+    color:#fff; padding:17px 18px;
+    display:flex; align-items:center; gap:13px; flex-shrink:0;
+    position:relative; overflow:hidden;
+  }
+  .header::after{
+    content:''; position:absolute; right:-30px; top:-30px;
+    width:120px; height:120px; border-radius:50%;
+    background:radial-gradient(circle, rgba(190,154,58,0.18) 0%, transparent 70%);
+  }
+  .logo-mark{width:40px; height:40px; flex-shrink:0; position:relative; z-index:1;}
+  .header-text{flex:1; min-width:0; position:relative; z-index:1;}
+  .header-text h1{
+    font-family:var(--font-display); font-size:18px; font-weight:600; letter-spacing:0.2px;
+  }
+  .status-line{font-size:12px; opacity:0.82; display:flex; align-items:center; gap:6px; margin-top:2px;}
+  .dot{width:7px;height:7px;border-radius:50%; background:#9c8a9e; flex-shrink:0; transition:background 0.3s;}
+  .dot.online{background:#8FD19E; box-shadow:0 0 6px #8FD19E;}
+  .dot.connecting{background:var(--gold); animation:pulse 1.2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.35;}}
+  .header-btn{
+    background:rgba(255,255,255,0.12); border:none; color:#fff;
+    width:34px;height:34px; border-radius:50%; cursor:pointer;
+    display:flex;align-items:center;justify-content:center; transition:background 0.2s;
+    position:relative; z-index:1;
+  }
+  .header-btn:hover{background:rgba(255,255,255,0.24);}
+  .header-btn svg{width:16px;height:16px;}
+
+  .screen{flex:1; display:none; flex-direction:column; overflow:hidden;}
+  .screen.active{display:flex;}
+
+  /* ===== Setup ===== */
+  #setup{padding:30px 26px 26px; overflow-y:auto; background:var(--ivory);}
+  .lily-hero{display:flex; align-items:center; justify-content:center; margin-bottom:8px;}
+  .lily-hero svg{width:88px; height:88px;}
+  .eyebrow{
+    text-align:center; font-size:11px; letter-spacing:2px; text-transform:uppercase;
+    color:var(--orchid); font-weight:600; margin-bottom:8px;
+  }
+  h2.title{
+    font-family:var(--font-display); font-size:23px; text-align:center;
+    color:var(--plum); margin-bottom:8px; font-weight:600; line-height:1.3;
+  }
+  p.sub{
+    text-align:center; color:var(--ink-soft); font-size:13.5px; line-height:1.6; margin-bottom:26px;
+    padding:0 6px;
+  }
+  .field{margin-bottom:15px;}
+  .field label{
+    font-size:11px; font-weight:700; color:var(--plum); text-transform:uppercase;
+    letter-spacing:0.7px; margin-bottom:7px; display:block;
+  }
+  input[type=text]{
+    width:100%; font-family:var(--font-body); font-size:15px; padding:12px 14px;
+    border:1.5px solid var(--ivory-line); border-radius:11px; background:#fff; color:var(--ink);
+  }
+  input[type=text]:focus{outline:none; border-color:var(--orchid-soft);}
+  .btn{
+    width:100%; padding:13px; border:none; border-radius:11px;
+    font-family:var(--font-body); font-weight:600; font-size:14.5px; cursor:pointer;
+    margin-top:8px; transition:filter 0.15s, transform 0.1s;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    letter-spacing:0.2px;
+  }
+  .btn:active{transform:scale(0.98);}
+  .btn-primary{background: linear-gradient(120deg, var(--orchid) 0%, var(--plum) 100%); color:#fff;}
+  .btn-primary:hover{filter:brightness(1.08);}
+  .btn:disabled{opacity:0.55; cursor:not-allowed;}
+  .hint-box{
+    background:#fff; border:1px solid var(--ivory-line); border-radius:12px;
+    padding:14px 16px; margin-top:20px; font-size:12.5px; color:var(--ink-soft); line-height:1.7;
+    border-left:3px solid var(--gold);
+  }
+  .hint-box b{color:var(--plum); font-family:var(--font-display); font-weight:600;}
+  .hidden{display:none !important;}
+
+  /* ===== Chat ===== */
+  #chatlog{
+    flex:1; overflow-y:auto; padding:18px 12px;
+    background:
+      radial-gradient(circle at 15% 10%, rgba(140,79,138,0.06) 0, transparent 35%),
+      radial-gradient(circle at 85% 85%, rgba(190,154,58,0.06) 0, transparent 35%),
+      var(--ivory);
+    display:flex; flex-direction:column; gap:2px;
+  }
+  .msg-row{display:flex; margin:3px 0;}
+  .msg-row.me{justify-content:flex-end;}
+  .msg-row.them{justify-content:flex-start;}
+  .msg-row.sys{justify-content:center;}
+  .bubble{
+    max-width:76%; padding:9px 13px 7px; border-radius:15px; font-size:14.5px; line-height:1.45;
+    box-shadow:0 1px 2px rgba(44,24,48,0.08); word-wrap:break-word; white-space:pre-wrap;
+  }
+  .me .bubble{background:linear-gradient(135deg, var(--blush) 0%, var(--blush-deep) 100%); border-bottom-right-radius:4px; color:var(--ink);}
+  .them .bubble{background:#fff; border-bottom-left-radius:4px; color:var(--ink); border:1px solid var(--ivory-line);}
+  .them .sender{font-size:11px; font-weight:700; color:var(--orchid); margin-bottom:3px; font-family:var(--font-display);}
+  .sys .bubble{
+    background:rgba(62,34,66,0.07); color:var(--plum); font-size:11.5px; padding:6px 14px;
+    border-radius:20px; max-width:92%; text-align:center; font-style:italic;
+  }
+  .meta{font-size:10px; color:var(--ink-soft); text-align:right; margin-top:3px;}
+  .bubble img, .bubble video{max-width:100%; border-radius:10px; display:block; margin-top:3px;}
+
+  #chatform{
+    display:flex; align-items:center; gap:8px; padding:11px 12px;
+    background:#fff; border-top:1px solid var(--ivory-line); flex-shrink:0;
+  }
+  #msginput{
+    flex:1; border:none; border-radius:22px; padding:11px 16px; font-size:14.5px;
+    background:var(--ivory); font-family:var(--font-body); outline:none;
+  }
+  .round-btn{width:42px;height:42px; border-radius:50%; border:none; display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;}
+  #attachbtn{background:var(--ivory); border:1.5px solid var(--ivory-line);}
+  #attachbtn:hover{border-color:var(--orchid-soft);}
+  #attachbtn svg{width:18px;height:18px;}
+  #sendbtn{background: linear-gradient(120deg, var(--orchid) 0%, var(--plum) 100%); color:#fff;}
+  #sendbtn:hover{filter:brightness(1.08);}
+  #sendbtn svg{width:17px;height:17px; margin-left:2px;}
+
+  .toast{
+    position:absolute; bottom:80px; left:50%; transform:translateX(-50%);
+    background:var(--plum); color:#fff; padding:9px 16px; border-radius:20px; font-size:12.5px;
+    box-shadow:var(--shadow); opacity:0; pointer-events:none; transition:opacity 0.25s, bottom 0.25s;
+    z-index:20; white-space:nowrap; max-width:90%; text-align:center;
+  }
+  .toast.show{opacity:1; bottom:92px;}
+  ::-webkit-scrollbar{width:6px;}
+  ::-webkit-scrollbar-thumb{background:rgba(62,34,66,0.22); border-radius:10px;}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <div class="header">
+    <div class="logo-mark">
+      <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+        <g transform="translate(50,52)">
+          <ellipse cx="0" cy="-26" rx="9" ry="24" fill="#fff" opacity="0.95" transform="rotate(0)"/>
+          <ellipse cx="0" cy="-26" rx="9" ry="24" fill="#fff" opacity="0.85" transform="rotate(72)"/>
+          <ellipse cx="0" cy="-26" rx="9" ry="24" fill="#fff" opacity="0.75" transform="rotate(144)"/>
+          <ellipse cx="0" cy="-26" rx="9" ry="24" fill="#fff" opacity="0.85" transform="rotate(216)"/>
+          <ellipse cx="0" cy="-26" rx="9" ry="24" fill="#fff" opacity="0.75" transform="rotate(288)"/>
+          <circle cx="0" cy="0" r="7" fill="#BE9A3A"/>
+        </g>
+      </svg>
+    </div>
+    <div class="header-text">
+      <h1 id="headerTitle">Lily</h1>
+      <div class="status-line"><span class="dot" id="statusDot"></span><span id="statusText">Join a room to begin</span></div>
+    </div>
+    <button class="header-btn hidden" id="leaveBtn" title="Leave room">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+    </button>
+  </div>
+
+  <!-- SETUP -->
+  <div class="screen active" id="setup">
+    <div class="lily-hero">
+      <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+        <g transform="translate(60,64)">
+          <path d="M0,-4 C4,-30 18,-42 26,-52 C20,-38 20,-16 6,-6 Z" fill="#8C4F8A" opacity="0.85"/>
+          <path d="M0,-4 C-4,-30 -18,-42 -26,-52 C-20,-38 -20,-16 -6,-6 Z" fill="#8C4F8A" opacity="0.85"/>
+          <path d="M0,-4 C10,-24 30,-30 44,-34 C32,-26 22,-10 4,-4 Z" fill="#B87DAE" opacity="0.8"/>
+          <path d="M0,-4 C-10,-24 -30,-30 -44,-34 C-32,-26 -22,-10 -4,-4 Z" fill="#B87DAE" opacity="0.8"/>
+          <path d="M0,-4 C2,-36 0,-50 0,-58 C-2,-46 -3,-20 0,-4 Z" fill="#F3DCE8"/>
+          <circle cx="0" cy="-2" r="8" fill="#BE9A3A"/>
+          <line x1="0" y1="4" x2="0" y2="40" stroke="#7C8A66" stroke-width="3"/>
+          <path d="M0,20 C10,18 16,10 20,4 C14,10 6,16 0,20 Z" fill="#7C8A66"/>
+        </g>
+      </svg>
+    </div>
+    <h2 class="title">Create Your Private Room</h2>
+    <p class="sub">Choose a name for your room and share it once. Every message, photo, and video you exchange will always live here — no need to reconnect.</p>
+
+    <div class="field">
+      <label>Your Name</label>
+      <input type="text" id="myNameInput">
+    </div>
+    <div class="field">
+      <label>Room Name (both people enter the same)</label>
+      <input type="text" id="roomInput">
+    </div>
+    <button class="btn btn-primary" id="joinRoomBtn" onclick="enterRoom()">Enter Room</button>
+  </div>
+
+  <!-- CHAT -->
+  <div class="screen" id="chatscreen">
+    <div id="chatlog"></div>
+    <form id="chatform" onsubmit="return sendMsg(event)">
+      <button type="button" class="round-btn" id="attachbtn" title="Send a photo or video">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#3E2242" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+      </button>
+      <input type="file" id="fileInput" accept="image/*,video/*" class="hidden">
+      <input type="text" id="msginput" placeholder="Type a message..." autocomplete="off">
+      <button type="submit" class="round-btn" id="sendbtn">
+        <svg viewBox="0 0 24 24" fill="#fff"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+      </button>
+    </form>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let roomId = '';
+let myName = '';
+let seenKeys = new Set();
+let pollTimer = null;
+let heartbeatTimer = null;
+
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=> t.classList.remove('show'), 2200);
+}
+
+function setStatus(state, text){
+  const dot = document.getElementById('statusDot');
+  dot.classList.remove('online','connecting');
+  if(state) dot.classList.add(state);
+  document.getElementById('statusText').textContent = text;
+}
+
+function safeKeyPart(s){
+  return s.trim().toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9\-_]/g,'').slice(0,60) || 'x';
+}
+
+// ---- Firebase setup ----
+// 1. Create a free project at https://console.firebase.google.com/
+// 2. Build > Realtime Database > Create Database (test mode is fine to start)
+// 3. Project settings > General > Your apps > Web app (</>) > copy the config below
+const firebaseConfig = {
+  apiKey: "AIzaSyBGTbDX7OCLYizdXvZ1m5bSa-1Jah1xFbI",
+  authDomain: "lily-5d0b0.firebaseapp.com",
+  databaseURL: "https://lily-5d0b0-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "lily-5d0b0",
+  storageBucket: "lily-5d0b0.firebasestorage.app",
+  messagingSenderId: "356795100589",
+  appId: "1:356795100589:web:805abf55265c128b870524"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+function fbKeyEncode(key){
+  // Firebase RTDB keys cannot contain . # $ [ ]
+  return key.replace(/[.#$\[\]]/g, '_');
+}
+
+// ---- storage helpers ----
+// shared=false -> kept only in this browser (localStorage)
+// shared=true  -> synced live between both people via Firebase Realtime Database
+async function stSet(key, value, shared){
+  if(!shared){
+    try{ localStorage.setItem(key, value); return {key, value, shared}; }
+    catch(e){ return null; }
+  }
+  try{
+    await db.ref('data/' + fbKeyEncode(key)).set(value);
+    return {key, value, shared};
+  }catch(e){ console.error('storage set failed', e); return null; }
+}
+async function stGet(key, shared){
+  if(!shared){
+    try{ return localStorage.getItem(key); }
+    catch(e){ return null; }
+  }
+  try{
+    const snap = await db.ref('data/' + fbKeyEncode(key)).once('value');
+    return snap.exists() ? snap.val() : null;
+  }catch(e){ return null; }
+}
+async function stList(prefix, shared){
+  try{
+    const p = fbKeyEncode(prefix);
+    const snap = await db.ref('data').orderByKey().startAt(p).endAt(p + '\uf8ff').once('value');
+    const keys = [];
+    snap.forEach(child => { keys.push(child.key); });
+    return keys;
+  }catch(e){ return []; }
+}
+
+// ---- restore saved details on load ----
+window.addEventListener('DOMContentLoaded', async ()=>{
+  const savedName = await stGet('my-display-name', false);
+  if(savedName) document.getElementById('myNameInput').value = savedName;
+  const savedRoom = await stGet('my-last-room', false);
+  if(savedRoom) document.getElementById('roomInput').value = savedRoom;
+});
+
+async function enterRoom(){
+  const nameVal = document.getElementById('myNameInput').value.trim();
+  const roomVal = document.getElementById('roomInput').value.trim();
+  if(!nameVal){ showToast('Please enter your name'); return; }
+  if(!roomVal){ showToast('Please enter a room name'); return; }
+
+  myName = nameVal;
+  roomId = safeKeyPart(roomVal);
+
+  document.getElementById('joinRoomBtn').disabled = true;
+  document.getElementById('joinRoomBtn').textContent = 'Opening room...';
+
+  await stSet('my-display-name', myName, false);
+  await stSet('my-last-room', roomVal, false);
+
+  document.getElementById('headerTitle').textContent = roomVal;
+  setStatus('connecting', 'Loading conversation...');
+
+  document.getElementById('setup').classList.remove('active');
+  document.getElementById('chatscreen').classList.add('active');
+  document.getElementById('leaveBtn').classList.remove('hidden');
+
+  await loadHistory(true);
+  addSystemMsg('Connected to "' + roomVal + '" — this conversation will always be saved here.');
+  setStatus('online', 'Connected');
+
+  heartbeat();
+  heartbeatTimer = setInterval(heartbeat, 4000);
+  pollTimer = setInterval(()=>{ loadHistory(false); checkPresence(); }, 2500);
+  checkPresence();
+
+  document.getElementById('msginput').focus();
+}
+
+async function heartbeat(){
+  await stSet('room-' + roomId + '-presence-' + safeKeyPart(myName), Date.now().toString(), true);
+}
+
+async function checkPresence(){
+  const keys = await stList('room-' + roomId + '-presence-', true);
+  let othersOnline = false;
+  const now = Date.now();
+  for(const k of keys){
+    if(k === 'room-' + roomId + '-presence-' + safeKeyPart(myName)) continue;
+    const val = await stGet(k, true);
+    if(val && (now - parseInt(val,10)) < 8000){ othersOnline = true; }
+  }
+  setStatus(othersOnline ? 'online' : 'connecting', othersOnline ? 'Your friend is online' : 'Connected — friend is offline');
+}
+
+async function loadHistory(isInitial){
+  const prefix = 'room-' + roomId + '-msg-';
+  const keys = await stList(prefix, true);
+  const newKeys = keys.filter(k => !seenKeys.has(k)).sort();
+  for(const k of newKeys){
+    const raw = await stGet(k, true);
+    if(!raw) continue;
+    try{
+      const data = JSON.parse(raw);
+      const who = (safeKeyPart(data.sender) === safeKeyPart(myName)) ? 'me' : 'them';
+      addBubble(data, who);
+      seenKeys.add(k);
+    }catch(e){}
+  }
+}
+
+function addBubble(data, who){
+  const log = document.getElementById('chatlog');
+  const row = document.createElement('div');
+  row.className = 'msg-row ' + who;
+
+  let inner = '';
+  if(who === 'them') inner += `<div class="sender">${escapeHtml(data.sender)}</div>`;
+  if(data.type === 'image'){
+    inner += `<img src="${data.mediaData}" alt="photo">`;
+    if(data.text) inner += `<div>${escapeHtml(data.text)}</div>`;
+  } else if(data.type === 'video'){
+    inner += `<video src="${data.mediaData}" controls></video>`;
+    if(data.text) inner += `<div>${escapeHtml(data.text)}</div>`;
+  } else {
+    inner += escapeHtml(data.text);
+  }
+  inner += `<div class="meta">${data.time}</div>`;
+
+  row.innerHTML = `<div class="bubble">${inner}</div>`;
+  log.appendChild(row);
+  log.scrollTop = log.scrollHeight;
+}
+
+function addSystemMsg(text){
+  const log = document.getElementById('chatlog');
+  const row = document.createElement('div');
+  row.className = 'msg-row sys';
+  row.innerHTML = `<div class="bubble">${escapeHtml(text)}</div>`;
+  log.appendChild(row);
+  log.scrollTop = log.scrollHeight;
+}
+
+function escapeHtml(s){
+  const d = document.createElement('div');
+  d.textContent = s || '';
+  return d.innerHTML;
+}
+
+function nowTime(){
+  return new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+}
+
+async function pushMessage(type, text, mediaData){
+  const time = nowTime();
+  const key = 'room-' + roomId + '-msg-' + Date.now() + '-' + Math.random().toString(36).slice(2,7);
+  const value = JSON.stringify({ sender: myName, type, text: text || '', mediaData: mediaData || '', time });
+  const ok = await stSet(key, value, true);
+  if(ok){
+    seenKeys.add(key);
+    addBubble(JSON.parse(value), 'me');
+  } else {
+    showToast('Could not send — please try again');
+  }
+}
+
+function sendMsg(e){
+  e.preventDefault();
+  const input = document.getElementById('msginput');
+  const text = input.value.trim();
+  if(!text) return false;
+  input.value = '';
+  pushMessage('text', text, '');
+  return false;
+}
+
+// ---- media handling ----
+document.getElementById('attachbtn').addEventListener('click', ()=>{
+  document.getElementById('fileInput').click();
+});
+
+document.getElementById('fileInput').addEventListener('change', async (e)=>{
+  const file = e.target.files[0];
+  e.target.value = '';
+  if(!file) return;
+
+  if(file.type.startsWith('image/')){
+    showToast('Preparing photo...');
+    try{
+      const dataUrl = await resizeImage(file, 1000, 0.72);
+      if(dataUrl.length > 4.5 * 1024 * 1024){
+        showToast('That photo is still too large — try a smaller one');
+        return;
+      }
+      await pushMessage('image', '', dataUrl);
+    }catch(err){
+      showToast('Could not send that photo');
+    }
+  } else if(file.type.startsWith('video/')){
+    if(file.size > 4 * 1024 * 1024){
+      showToast('Videos must be under 4MB — try a shorter clip');
+      return;
+    }
+    showToast('Sending video...');
+    const reader = new FileReader();
+    reader.onload = async ()=>{
+      await pushMessage('video', '', reader.result);
+    };
+    reader.onerror = ()=> showToast('Could not send that video');
+    reader.readAsDataURL(file);
+  } else {
+    showToast('Only photos and videos are supported');
+  }
+});
+
+function resizeImage(file, maxDim, quality){
+  return new Promise((resolve, reject)=>{
+    const reader = new FileReader();
+    reader.onload = (e)=>{
+      const img = new Image();
+      img.onload = ()=>{
+        let w = img.width, h = img.height;
+        if(w > maxDim || h > maxDim){
+          if(w > h){ h = Math.round(h * maxDim / w); w = maxDim; }
+          else { w = Math.round(w * maxDim / h); h = maxDim; }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+document.getElementById('leaveBtn').addEventListener('click', ()=>{
+  if(pollTimer) clearInterval(pollTimer);
+  if(heartbeatTimer) clearInterval(heartbeatTimer);
+  location.reload();
+});
+</script>
+
+</body>
+</html>
